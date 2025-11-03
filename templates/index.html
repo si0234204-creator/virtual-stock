@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>가상주식 시뮬레이터</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body { font-family: Arial, sans-serif; background-color: #f0f2f5; color: #333; margin:0; padding:0; text-align:center; }
+h1 { margin-top: 20px; font-size:36px; }
+#timer { font-size:24px; margin-bottom:20px; color:#555; }
+
+/* 3개 블록 가로 배치 */
+.stocks-row {
+    display: flex;
+    justify-content: space-around;
+    align-items: flex-start;
+    gap: 20px;
+    width: 100%;
+    padding: 0 10px;
+    box-sizing: border-box;
+}
+
+.stock-block {
+    flex: 1;
+    min-width: 0; /* flexbox 오류 방지 */
+    background-color: #fff;
+    border-radius:12px;
+    padding:10px;
+    box-shadow:0 4px 12px rgba(0,0,0,0.1);
+}
+
+.stock-header {
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    gap:10px;
+    font-size:20px;
+    margin-bottom:5px;
+}
+.stock-header .arrow { font-size:20px; }
+
+canvas {
+    width:100%;
+    height:250px;
+}
+</style>
+</head>
+<body>
+
+<h1>가상주식 시뮬레이터</h1>
+<div id="timer">다음 변동까지: 1분 30초</div>
+
+<div class="stocks-row">
+    <div class="stock-block">
+        <div class="stock-header">
+            <div>현대: <span id="price-hyundai">2</span></div>
+            <div class="arrow" id="arrow-hyundai"></div>
+        </div>
+        <canvas id="chart-hyundai"></canvas>
+    </div>
+
+    <div class="stock-block">
+        <div class="stock-header">
+            <div>엔비디아: <span id="price-nvidia">4</span></div>
+            <div class="arrow" id="arrow-nvidia"></div>
+        </div>
+        <canvas id="chart-nvidia"></canvas>
+    </div>
+
+    <div class="stock-block">
+        <div class="stock-header">
+            <div>삼성: <span id="price-samsung">6</span></div>
+            <div class="arrow" id="arrow-samsung"></div>
+        </div>
+        <canvas id="chart-samsung"></canvas>
+    </div>
+</div>
+
+<script>
+let remainingTime = 90;
+
+// 차트 초기화
+const hyundaiChart = new Chart(document.getElementById('chart-hyundai'), { type:'line', data:{ labels:[], datasets:[{label:'현대', data:[], borderColor:'red', fill:false}] }, options:{responsive:true} });
+const nvidiaChart = new Chart(document.getElementById('chart-nvidia'), { type:'line', data:{ labels:[], datasets:[{label:'엔비디아', data:[], borderColor:'green', fill:false}] } });
+const samsungChart = new Chart(document.getElementById('chart-samsung'), { type:'line', data:{ labels:[], datasets:[{label:'삼성', data:[], borderColor:'blue', fill:false}] } });
+
+// 차트 업데이트
+function updateCharts(data){
+    const time = new Date().toLocaleTimeString();
+    hyundaiChart.data.labels.push(time); hyundaiChart.data.datasets[0].data.push(data.hyundai.price); hyundaiChart.update();
+    nvidiaChart.data.labels.push(time); nvidiaChart.data.datasets[0].data.push(data.nvidia.price); nvidiaChart.update();
+    samsungChart.data.labels.push(time); samsungChart.data.datasets[0].data.push(data.samsung.price); samsungChart.update();
+}
+
+// 가격과 화살표
+function fetchPrices(){
+    fetch('/prices').then(res=>res.json()).then(data=>{
+        document.getElementById('price-hyundai').textContent = data.hyundai.price;
+        document.getElementById('price-nvidia').textContent = data.nvidia.price;
+        document.getElementById('price-samsung').textContent = data.samsung.price;
+
+        const setArrow=(id,change)=>{
+            const el = document.getElementById(id);
+            if(change>0){ el.textContent='▲'; el.style.color='red'; }
+            else if(change<0){ el.textContent='▼'; el.style.color='green'; }
+            else{ el.textContent=''; el.style.color='#333'; }
+        }
+        setArrow('arrow-hyundai', data.hyundai.change);
+        setArrow('arrow-nvidia', data.nvidia.change);
+        setArrow('arrow-samsung', data.samsung.change);
+
+        updateCharts(data);
+    });
+}
+
+// 타이머
+function startTimer(){
+    const timerEl = document.getElementById('timer');
+    setInterval(()=>{
+        remainingTime--;
+        if(remainingTime<=0){ fetchPrices(); remainingTime=90; }
+        const min=Math.floor(remainingTime/60);
+        const sec=remainingTime%60;
+        timerEl.textContent=`다음 변동까지: ${min}분 ${sec.toString().padStart(2,'0')}초`;
+    },1000);
+}
+
+fetchPrices();
+startTimer();
+</script>
+</body>
+</html>
