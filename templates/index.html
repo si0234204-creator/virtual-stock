@@ -1,133 +1,172 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>가상주식 시뮬레이터</title>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<style>
-body { font-family: Arial, sans-serif; background-color: #f0f2f5; color: #333; margin:0; padding:0; text-align:center; }
-h1 { margin-top: 20px; font-size:36px; }
-#timer { font-size:24px; margin-bottom:20px; color:#555; }
-
-/* 3개 블록 가로 배치 */
-.stocks-row {
-    display: flex;
-    justify-content: space-around;
-    align-items: flex-start;
-    gap: 20px;
-    width: 100%;
-    padding: 0 10px;
-    box-sizing: border-box;
-}
-
-.stock-block {
-    flex: 1;
-    min-width: 0; /* flexbox 오류 방지 */
-    background-color: #fff;
-    border-radius:12px;
-    padding:10px;
-    box-shadow:0 4px 12px rgba(0,0,0,0.1);
-}
-
-.stock-header {
-    display:flex;
-    justify-content:center;
-    align-items:center;
-    gap:10px;
-    font-size:20px;
-    margin-bottom:5px;
-}
-.stock-header .arrow { font-size:20px; }
-
-canvas {
-    width:100%;
-    height:250px;
-}
-</style>
+  <meta charset="UTF-8">
+  <title>가상주식 시뮬레이터</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #f0f2f5;
+    }
+    #timer {
+      text-align: center;
+      font-size: 1.5rem;
+      margin: 20px 0;
+    }
+    .stocks-container {
+      display: flex;
+      justify-content: space-around;
+      align-items: flex-start;
+      padding: 10px;
+      gap: 10px;
+    }
+    .stock {
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+      padding: 10px;
+      width: 32%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .stock-name {
+      font-weight: bold;
+      margin-bottom: 10px;
+      font-size: 1.2rem;
+    }
+    .stock-price {
+      font-size: 2rem;
+      margin-bottom: 5px;
+    }
+    .arrow {
+      font-size: 2rem;
+      margin-bottom: 10px;
+    }
+    .chart-container {
+      width: 100%;
+      height: 300px;
+    }
+  </style>
 </head>
 <body>
+  <div id="timer">다음 변동까지: 1분 30초</div>
 
-<h1>가상주식 시뮬레이터</h1>
-<div id="timer">다음 변동까지: 1분 30초</div>
-
-<div class="stocks-row">
-    <div class="stock-block">
-        <div class="stock-header">
-            <div>현대: <span id="price-hyundai">2</span></div>
-            <div class="arrow" id="arrow-hyundai"></div>
-        </div>
-        <canvas id="chart-hyundai"></canvas>
+  <div class="stocks-container">
+    <div class="stock">
+      <div class="stock-name">현대</div>
+      <div class="stock-price" id="현대">2</div>
+      <div class="arrow" id="현대-arrow"></div>
+      <canvas id="현대-chart" class="chart-container"></canvas>
     </div>
-
-    <div class="stock-block">
-        <div class="stock-header">
-            <div>엔비디아: <span id="price-nvidia">4</span></div>
-            <div class="arrow" id="arrow-nvidia"></div>
-        </div>
-        <canvas id="chart-nvidia"></canvas>
+    <div class="stock">
+      <div class="stock-name">엔비디아</div>
+      <div class="stock-price" id="엔비디아">4</div>
+      <div class="arrow" id="엔비디아-arrow"></div>
+      <canvas id="엔비디아-chart" class="chart-container"></canvas>
     </div>
-
-    <div class="stock-block">
-        <div class="stock-header">
-            <div>삼성: <span id="price-samsung">6</span></div>
-            <div class="arrow" id="arrow-samsung"></div>
-        </div>
-        <canvas id="chart-samsung"></canvas>
+    <div class="stock">
+      <div class="stock-name">삼성</div>
+      <div class="stock-price" id="삼성">6</div>
+      <div class="arrow" id="삼성-arrow"></div>
+      <canvas id="삼성-chart" class="chart-container"></canvas>
     </div>
-</div>
+  </div>
 
-<script>
-let remainingTime = 90;
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    // 차트 초기 데이터
+    const chartData = {
+      "현대": { labels: [], data: [], chart: null },
+      "엔비디아": { labels: [], data: [], chart: null },
+      "삼성": { labels: [], data: [], chart: null }
+    };
 
-// 차트 초기화
-const hyundaiChart = new Chart(document.getElementById('chart-hyundai'), { type:'line', data:{ labels:[], datasets:[{label:'현대', data:[], borderColor:'red', fill:false}] }, options:{responsive:true} });
-const nvidiaChart = new Chart(document.getElementById('chart-nvidia'), { type:'line', data:{ labels:[], datasets:[{label:'엔비디아', data:[], borderColor:'green', fill:false}] } });
-const samsungChart = new Chart(document.getElementById('chart-samsung'), { type:'line', data:{ labels:[], datasets:[{label:'삼성', data:[], borderColor:'blue', fill:false}] } });
+    function initCharts() {
+      for (const stock in chartData) {
+        const ctx = document.getElementById(stock + "-chart").getContext("2d");
+        chartData[stock].chart = new Chart(ctx, {
+          type: "line",
+          data: {
+            labels: chartData[stock].labels,
+            datasets: [{
+              label: stock + " 가격",
+              data: chartData[stock].data,
+              borderColor: "blue",
+              tension: 0.3,
+              fill: false
+            }]
+          },
+          options: {
+            responsive: true,
+            animation: false,
+            scales: {
+              y: { min: 0, max: 10 }
+            }
+          }
+        });
+      }
+    }
 
-// 차트 업데이트
-function updateCharts(data){
-    const time = new Date().toLocaleTimeString();
-    hyundaiChart.data.labels.push(time); hyundaiChart.data.datasets[0].data.push(data.hyundai.price); hyundaiChart.update();
-    nvidiaChart.data.labels.push(time); nvidiaChart.data.datasets[0].data.push(data.nvidia.price); nvidiaChart.update();
-    samsungChart.data.labels.push(time); samsungChart.data.datasets[0].data.push(data.samsung.price); samsungChart.update();
-}
+    function updateCharts(stock, price) {
+      const timeLabel = new Date().toLocaleTimeString();
+      chartData[stock].labels.push(timeLabel);
+      chartData[stock].data.push(price);
+      if (chartData[stock].labels.length > 20) {
+        chartData[stock].labels.shift();
+        chartData[stock].data.shift();
+      }
+      chartData[stock].chart.update();
+    }
 
-// 가격과 화살표
-function fetchPrices(){
-    fetch('/prices').then(res=>res.json()).then(data=>{
-        document.getElementById('price-hyundai').textContent = data.hyundai.price;
-        document.getElementById('price-nvidia').textContent = data.nvidia.price;
-        document.getElementById('price-samsung').textContent = data.samsung.price;
+    function updatePrices(data) {
+      for (const stock in data) {
+        const el = document.getElementById(stock);
+        const price = data[stock].price;
+        const prev = data[stock].prev;
+        el.textContent = price;
 
-        const setArrow=(id,change)=>{
-            const el = document.getElementById(id);
-            if(change>0){ el.textContent='▲'; el.style.color='red'; }
-            else if(change<0){ el.textContent='▼'; el.style.color='green'; }
-            else{ el.textContent=''; el.style.color='#333'; }
+        const arrowEl = document.getElementById(stock + "-arrow");
+        if (price > prev) {
+          arrowEl.textContent = "↑";
+          arrowEl.style.color = "red";
+        } else if (price < prev) {
+          arrowEl.textContent = "↓";
+          arrowEl.style.color = "green";
+        } else {
+          arrowEl.textContent = "";
         }
-        setArrow('arrow-hyundai', data.hyundai.change);
-        setArrow('arrow-nvidia', data.nvidia.change);
-        setArrow('arrow-samsung', data.samsung.change);
 
-        updateCharts(data);
-    });
-}
+        updateCharts(stock, price);
+      }
+    }
 
-// 타이머
-function startTimer(){
-    const timerEl = document.getElementById('timer');
-    setInterval(()=>{
+    async function fetchPrices() {
+      const response = await fetch("/prices");
+      const data = await response.json();
+      updatePrices(data);
+    }
+
+    let remainingTime = 90;
+    function startTimer() {
+      const timerEl = document.getElementById('timer');
+      setInterval(() => {
         remainingTime--;
-        if(remainingTime<=0){ fetchPrices(); remainingTime=90; }
-        const min=Math.floor(remainingTime/60);
-        const sec=remainingTime%60;
-        timerEl.textContent=`다음 변동까지: ${min}분 ${sec.toString().padStart(2,'0')}초`;
-    },1000);
-}
+        if (remainingTime <= 0) {
+          fetchPrices();
+          remainingTime = 90;
+        }
+        const min = Math.floor(remainingTime / 60);
+        const sec = remainingTime % 60;
+        timerEl.textContent = `다음 변동까지: ${min}분 ${sec.toString().padStart(2,'0')}초`;
+      }, 1000);
+    }
 
-fetchPrices();
-startTimer();
-</script>
+    initCharts();
+    fetchPrices();
+    startTimer();
+  </script>
 </body>
 </html>
